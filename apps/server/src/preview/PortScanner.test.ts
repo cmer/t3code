@@ -648,6 +648,7 @@ effectIt.effect.each([
         }),
         Layer.succeed(ProcessRunner.ProcessRunner, {
           run: (input) => {
+            if (input.command !== "lsof") return Effect.succeed(processOutput(""));
             lsofSpawns += 1;
             if (mode === "fd-budget-no-lsof") return processProbeFailure(input);
             return Effect.succeed(processOutput(`p1234\ncnode\nn*:${LSOF_TEST_PORT}\n`));
@@ -928,6 +929,82 @@ effectIt.effect("on macOS, keeps an agent's server whose forks retitled themselv
     ]);
   }).pipe(Effect.provide(layer));
 });
+
+effectIt.effect.each(["linux", "darwin"] as const)(
+  "names a thread's server by the address in its environment on %s",
+  (platform) => {
+    const appPort = 43_130;
+    const vitePort = 43_131;
+    const otherPort = 43_132;
+    const thread = `${PortScanner.AGENT_THREAD_ENV}=thread-agent`;
+    const announce = `${PortScanner.SERVER_URL_ENV}=http://alderwick.localhost:${appPort}/`;
+    // bin/dev in the thread's terminal starts Rails (4242); the agent starts Vite (4300), which
+    // inherits the Rails address but listens elsewhere. 5000 is not the thread's.
+    const environments: Record<number, string> = {
+      4242: `PATH=/usr/bin ${announce}`,
+      4300: `PATH=/usr/bin ${thread} ${announce}`,
+      5000: `PATH=/usr/bin ${announce}`,
+    };
+    const urlReads: string[] = [];
+    const environReads: string[] = [];
+    const lsof =
+      `p4242\ncruby\nn*:${appPort}\np4300\ncnode\nn127.0.0.1:${vitePort}\n` +
+      `p5000\ncruby\nn*:${otherPort}\n`;
+    const layer = layerScanner.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          FileSystem.layerNoop({
+            readFileString: (path) => {
+              const [, pid, file] = /^\/proc\/(\d+)\/(\w+)$/.exec(path) ?? [];
+              // No /proc/net table, so Linux falls back to lsof as on a restricted host.
+              if (pid === undefined) return FileSystem.makeNoop({}).readFileString(path);
+              if (file === "stat") return Effect.succeed(`${pid} (server) S 1 1 1 0`);
+              if (file === "cmdline") return Effect.succeed("server\0");
+              environReads.push(pid!);
+              return Effect.succeed(environments[Number(pid)]!.replaceAll(" ", "\0"));
+            },
+          }),
+          Layer.succeed(ProcessRunner.ProcessRunner, {
+            run: (input) => {
+              if (input.command === "lsof") return Effect.succeed(processOutput(lsof));
+              const pids = input.args.at(-1)!.split(",").map(Number);
+              if (input.args.includes("pid=,command=")) urlReads.push(...pids.map(String));
+              if (input.args[0] === "-A") return Effect.succeed(processOutput(""));
+              const withParent = input.args.includes("pid=,ppid=,command=");
+              return Effect.succeed(
+                processOutput(
+                  pids
+                    .map((pid) => `  ${pid}${withParent ? " 1" : ""} server ${environments[pid]}\n`)
+                    .join(""),
+                ),
+              );
+            },
+          }),
+          Layer.succeed(HostProcess.Platform, platform),
+          FetchHttpClient.layer.pipe(
+            Layer.provide(Layer.succeed(FetchHttpClient.Fetch, () => Promise.reject(new Error()))),
+          ),
+        ),
+      ),
+    );
+
+    return Effect.gen(function* () {
+      const scanner = yield* ownedScanner([4242]);
+      scanner.trackAgent();
+      const servers = yield* scanner.scan();
+      expect(servers.map((server) => [server.port, server.announcedUrl])).toEqual([
+        [appPort, `http://alderwick.localhost:${appPort}/`],
+        [vitePort, undefined],
+      ]);
+      expect(servers.every((server) => server.url.startsWith("http://localhost:"))).toBe(true);
+      // The agent lookup already reads every listener outside a terminal, so only the terminal's
+      // server is read again, once, and no other process is.
+      yield* scanner.scan();
+      if (platform === "darwin") expect(urlReads).toEqual(["4242"]);
+      expect(environReads.toSorted()).toEqual(platform === "linux" ? ["4242", "4300", "5000"] : []);
+    }).pipe(Effect.provide(layer));
+  },
+);
 
 effectIt.effect.each(["linux", "darwin"] as const)(
   "attributes listeners to the agent thread in their environment on %s, after the agent exits",

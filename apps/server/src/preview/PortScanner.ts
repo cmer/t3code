@@ -79,6 +79,9 @@ export class PortDiscovery extends Context.Service<
  */
 export const AGENT_THREAD_ENV = "T3CODE_THREAD_ID";
 
+/** A dev server's own address, such as `http://app.localhost:3417`, set where it starts. */
+export const SERVER_URL_ENV = "T3CODE_SERVER_URL";
+
 export interface AgentCommandStopWatcher {
   /** The variable the CLI sets on each command it starts, naming that command. */
   readonly variable: string;
@@ -373,6 +376,39 @@ const lsofProcessIds = (raw: string): ReadonlyArray<number> => {
 };
 
 const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)${AGENT_THREAD_ENV}=(\\S+)`);
+const SERVER_URL_ASSIGNMENT = new RegExp(`(?:^|\\s)${SERVER_URL_ENV}=(\\S+)`);
+
+const parseAnnouncedUrl = (raw: string | undefined): string | null => {
+  if (!raw || raw.length > PREVIEW_URL_MAX_LENGTH) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.href.length > PREVIEW_URL_MAX_LENGTH ? null : url.href;
+  } catch {
+    return null;
+  }
+};
+
+/** Reads macOS `ps -E -o pid=,command=`, whose environment follows the arguments. */
+const parsePsAnnouncedUrls = (raw: string): ReadonlyMap<number, string | null> => {
+  const urls = new Map<number, string | null>();
+  for (const line of raw.split("\n")) {
+    const match = /^\s*(\d+)\s(.*)$/.exec(line);
+    if (match)
+      urls.set(Number(match[1]), parseAnnouncedUrl(SERVER_URL_ASSIGNMENT.exec(match[2]!)?.[1]));
+  }
+  return urls;
+};
+
+const parseProcEnvironAnnouncedUrl = (raw: string): string | null => {
+  const prefix = `${SERVER_URL_ENV}=`;
+  return parseAnnouncedUrl(
+    raw
+      .split("\0")
+      .find((entry) => entry.startsWith(prefix))
+      ?.slice(prefix.length),
+  );
+};
 
 /** A browser an agent's tool drives listens only for DevTools, which is not a page to preview. */
 const DEVTOOLS_PORT_ARGUMENT = /(?:^|[\s\0])--remote-debugging-port=/;
@@ -402,9 +438,10 @@ interface AgentListener {
 interface AgentProcess {
   readonly listener: AgentListener | null;
   readonly parentPid: number | null;
+  readonly announcedUrl: string | null;
 }
 
-const NO_AGENT_PROCESS: AgentProcess = { listener: null, parentPid: null };
+const NO_AGENT_PROCESS: AgentProcess = { listener: null, parentPid: null, announcedUrl: null };
 
 /**
  * A server's fork holds its listening socket, and one that retitles itself (`$0` in Ruby, Node's
@@ -475,6 +512,7 @@ const parsePsEnvironmentThreads = (
           }
         : null,
       parentPid,
+      announcedUrl: parseAnnouncedUrl(SERVER_URL_ASSIGNMENT.exec(match[3]!)?.[1]),
     });
   }
   return threads;
@@ -625,6 +663,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     ReadonlyMap<string, { readonly pid: number; readonly processName: string | null }>
   >(new Map());
   const socketOwnerMissesRef = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
+  const announcedUrlsRef = yield* Ref.make<ReadonlyMap<number, string | null>>(new Map());
   // Each current listener pid's agent thread, or null without one. A process keeps its launch
   // environment, so a pid is read once while it listens. Cleared while no client retains the
   // scanner, since unscanned pids can be reused.
@@ -647,10 +686,10 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
         Effect.orElseSucceed(() => false),
       );
       if (isDevTools) return [pid, NO_AGENT_PROCESS] as const;
-      const threadId = yield* fileSystem.readFileString(`/proc/${pid}/environ`).pipe(
-        Effect.map(parseProcEnvironThread),
-        Effect.orElseSucceed(() => null),
-      );
+      const environ = yield* fileSystem
+        .readFileString(`/proc/${pid}/environ`)
+        .pipe(Effect.orElseSucceed(() => ""));
+      const threadId = parseProcEnvironThread(environ);
       const parentPid = yield* fileSystem.readFileString(`/proc/${pid}/stat`).pipe(
         Effect.map(parseProcStatParent),
         Effect.orElseSucceed(() => null),
@@ -666,6 +705,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
                   isAgentCli: isServerSpawnedChild(parentPid, process.pid, launcherPid),
                 },
           parentPid,
+          announcedUrl: parseProcEnvironAnnouncedUrl(environ),
         },
       ] as const;
     });
@@ -877,14 +917,71 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     return groups;
   };
 
+  // Only the thread's own listeners are read, once per pid, so other processes' environments
+  // never reach a client.
+  const withAnnouncedUrls = Effect.fnUntraced(function* (
+    servers: ReadonlyArray<DiscoveredLocalServer>,
+  ) {
+    const pids = [
+      ...new Set(
+        servers.flatMap((server) => (isOwned(server) && server.pid !== null ? [server.pid] : [])),
+      ),
+    ];
+    // The agent lookup has already read every listener it covers; terminal ones are read here.
+    const agentProcesses = yield* Ref.get(agentThreadsRef);
+    const cached = yield* Ref.get(announcedUrlsRef);
+    const unread = pids.filter((pid) => !agentProcesses.has(pid) && !cached.has(pid));
+    const read: ReadonlyMap<number, string | null> =
+      unread.length === 0
+        ? new Map()
+        : hostPlatform === "linux"
+          ? new Map(
+              yield* Effect.forEach(
+                unread,
+                (pid) =>
+                  fileSystem.readFileString(`/proc/${pid}/environ`).pipe(
+                    Effect.map((raw) => [[pid, parseProcEnvironAnnouncedUrl(raw)] as const]),
+                    Effect.orElseSucceed(() => []),
+                  ),
+                { concurrency: 16 },
+              ).pipe(Effect.map((entries) => entries.flat())),
+            )
+          : yield* processRunner
+              .run({
+                command: "ps",
+                args: ["-E", "-ww", "-o", "pid=,command=", "-p", unread.join(",")],
+                timeout: Duration.millis(PS_TIMEOUT_MS),
+                maxOutputBytes: PS_MAX_OUTPUT_BYTES,
+              })
+              .pipe(
+                Effect.map((result) => parsePsAnnouncedUrls(result.stdout)),
+                Effect.orElseSucceed(() => new Map()),
+              );
+    const next = new Map<number, string | null>();
+    for (const pid of pids) {
+      const url =
+        agentProcesses.get(pid)?.announcedUrl ??
+        (cached.has(pid) ? cached.get(pid) : read.get(pid));
+      if (url !== undefined) next.set(pid, url);
+    }
+    yield* Ref.set(announcedUrlsRef, next);
+    return servers.map((server) => {
+      const announcedUrl = server.pid === null || !isOwned(server) ? null : next.get(server.pid);
+      return announcedUrl && urlPort(new URL(announcedUrl)) === server.port
+        ? { ...server, announcedUrl }
+        : server;
+    });
+  });
+
   // Only configured URLs are requested. Owned listeners are listed as plain HTTP without a
   // request: owning a process says nothing about its protocol, and HTTP or TLS bytes break
   // binary ones such as Unity's test runner or Steam's IPC.
   // Idle polls omit this span; requested scans and uncached probes retain their own spans.
   const probeWebServers = Effect.fnUntraced(function* (
-    servers: ReadonlyArray<DiscoveredLocalServer>,
+    listeners: ReadonlyArray<DiscoveredLocalServer>,
     configuredUrls: ReadonlyArray<string>,
   ) {
+    const servers = hostPlatform === "win32" ? listeners : yield* withAnnouncedUrls(listeners);
     const nowMillis = yield* Clock.currentTimeMillis;
     const cached = yield* Ref.get(webProbeCacheRef);
     const groups = makeWebProbeGroups(servers, configuredUrls);
@@ -1128,6 +1225,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
       Effect.gen(function* () {
         yield* Ref.set(socketOwnersRef, new Map());
         yield* Ref.set(socketOwnerMissesRef, new Map());
+        yield* Ref.set(announcedUrlsRef, new Map());
         const threads = yield* Ref.getAndSet(agentThreadsRef, new Map());
         if ([...threads.values()].some(({ listener }) => listener !== null))
           agentScanPending = true;

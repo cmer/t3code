@@ -341,6 +341,11 @@ export const DiscoveredLocalServer = Schema.Struct({
   ),
   /** Started by the thread's agent. Older servers omit it. */
   agent: Schema.optionalKey(Schema.NullOr(Schema.Struct({ threadId: ThreadId }))),
+  /**
+   * The address a thread's server gives for itself in `T3CODE_SERVER_URL`, on this port. Its host
+   * resolves where the client runs, so a client uses it only when that reaches the environment.
+   */
+  announcedUrl: Schema.optionalKey(Url),
 });
 export type DiscoveredLocalServer = typeof DiscoveredLocalServer.Type;
 

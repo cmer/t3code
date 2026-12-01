@@ -71,6 +71,34 @@ describe("withConfiguredServerUrls", () => {
     ).toEqual(["http://app.localhost:3000/"]);
   });
 
+  it("opens a server at the address it announces before any configured URL", () => {
+    const announced = (port: number, announcedUrl: string): DiscoveredLocalServer => ({
+      ...server(port),
+      announcedUrl,
+    });
+    const servers = [
+      announced(3000, "http://app.lvh.me:3000/"),
+      announced(3417, "http://alderwick.localhost:3417/"),
+      server(5173),
+    ];
+    expect(
+      withConfiguredServerUrls(servers, configured, { anyHost: true }).map((entry) => entry.url),
+    ).toEqual([
+      "http://app.lvh.me:3000/",
+      "http://alderwick.localhost:3417/",
+      "http://localhost:5173",
+    ]);
+    // A remote environment's client would resolve app.lvh.me itself, so the configured
+    // app.localhost stands in for it.
+    expect(
+      withConfiguredServerUrls(servers, configured, { anyHost: false }).map((entry) => entry.url),
+    ).toEqual([
+      "http://app.localhost:3000/",
+      "http://alderwick.localhost:3417/",
+      "http://localhost:5173",
+    ]);
+  });
+
   it("returns the same list when no configured URL applies", () => {
     const servers = [server(3000)];
     expect(withConfiguredServerUrls(servers, undefined, { anyHost: true })).toBe(servers);

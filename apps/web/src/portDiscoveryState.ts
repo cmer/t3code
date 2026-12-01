@@ -68,10 +68,20 @@ export function useDiscoveredPortsState(
 }
 
 /**
- * Gives each server the first configured URL on its port, so a project script's
- * `previewUrl` such as `http://app.lvh.me:3000` replaces `http://localhost:3000`.
- * The URL is the user's own setting and a server already listens on its port, so any host is
- * trusted when `anyHost`; otherwise only names the resolver maps onto the environment qualify.
+ * Whether a server URL reaches the environment from this client. Any host does when the client
+ * shares the environment's loopback; elsewhere only names the resolver maps onto the environment.
+ */
+function reachesServer(url: URL, options: { readonly anyHost: boolean }): boolean {
+  return (
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    (options.anyHost || isLocalServerHost(url.hostname))
+  );
+}
+
+/**
+ * The URL a server is opened at: the address it announces for itself, else the first project
+ * `previewUrl` on its port, else `http://localhost:<port>`. Both are the user's own settings and a
+ * thread's server already listens on that port, so neither is ever fetched to check it.
  */
 export function withConfiguredServerUrls(
   servers: ReadonlyArray<DiscoveredLocalServer>,
@@ -82,17 +92,28 @@ export function withConfiguredServerUrls(
   for (const raw of configuredUrls ?? []) {
     try {
       const url = new URL(raw);
-      if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-      if (!options.anyHost && !isLocalServerHost(url.hostname)) continue;
+      if (!reachesServer(url, options)) continue;
       const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
       if (!urlByPort.has(port)) urlByPort.set(port, url.href);
     } catch {}
   }
-  if (urlByPort.size === 0) return servers;
+  if (urlByPort.size === 0 && !servers.some((server) => server.announcedUrl)) return servers;
   return servers.map((server) => {
-    const url = urlByPort.get(server.port);
+    const url = announcedServerUrl(server, options) ?? urlByPort.get(server.port);
     return url ? { ...server, url } : server;
   });
+}
+
+export function announcedServerUrl(
+  server: DiscoveredLocalServer,
+  options: { readonly anyHost: boolean },
+): string | null {
+  if (!server.announcedUrl) return null;
+  try {
+    return reachesServer(new URL(server.announcedUrl), options) ? server.announcedUrl : null;
+  } catch {
+    return null;
+  }
 }
 
 export function useThreadDiscoveredPorts(input: {
