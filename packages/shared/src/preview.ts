@@ -57,6 +57,11 @@ export function isLoopbackHost(host: string): boolean {
   return false;
 }
 
+/** A host that reaches a dev server on this machine: loopback, or any `*.localhost` name (RFC 6761). */
+export function isLocalServerHost(host: string): boolean {
+  return isLoopbackHost(host) || normalizeHostname(host).endsWith(".localhost");
+}
+
 export class PreviewUrlNormalizationError extends Schema.TaggedError<PreviewUrlNormalizationError>()(
   "PreviewUrlNormalizationError",
   {

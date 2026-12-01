@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isLocalServerHost,
   normalizePreviewUrl,
   PreviewUrlNormalizationError,
   resolveAddressBarInput,
@@ -247,5 +248,20 @@ describe("normalizePreviewUrl", () => {
     }
     expect(normalizePreviewUrl("localhost:3000")).toBe("http://localhost:3000/");
     expect(normalizePreviewUrl("devbox:8080")).toBe("https://devbox:8080/");
+  });
+});
+
+describe("isLocalServerHost", () => {
+  it("accepts loopback hosts and *.localhost names", () => {
+    for (const host of ["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]", "app.localhost"]) {
+      expect(isLocalServerHost(host)).toBe(true);
+    }
+    expect(isLocalServerHost("a.b.LOCALHOST.")).toBe(true);
+  });
+
+  it("rejects other hosts", () => {
+    for (const host of ["example.com", "localhost.example.com", "notlocalhost", "192.168.1.2"]) {
+      expect(isLocalServerHost(host)).toBe(false);
+    }
   });
 });

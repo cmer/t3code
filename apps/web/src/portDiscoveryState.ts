@@ -5,7 +5,7 @@ import {
   type EnvironmentId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+import { isLocalServerHost, isLoopbackHost } from "@t3tools/shared/preview";
 
 import { previewEnvironment } from "./state/preview";
 import { useEnvironmentQuery } from "./state/query";
@@ -66,15 +66,44 @@ export function useDiscoveredPortsState(
   };
 }
 
+/**
+ * Gives each server the first configured URL on its port, so a project script's
+ * `previewUrl` such as `http://app.localhost:3000` replaces `http://localhost:3000`.
+ */
+export function withConfiguredServerUrls(
+  servers: ReadonlyArray<DiscoveredLocalServer>,
+  configuredUrls: ReadonlyArray<string> | undefined,
+): ReadonlyArray<DiscoveredLocalServer> {
+  const urlByPort = new Map<number, string>();
+  for (const raw of configuredUrls ?? []) {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "http:" && url.protocol !== "https:") continue;
+      if (!isLocalServerHost(url.hostname)) continue;
+      const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+      if (!urlByPort.has(port)) urlByPort.set(port, url.href);
+    } catch {}
+  }
+  if (urlByPort.size === 0) return servers;
+  return servers.map((server) => {
+    const url = urlByPort.get(server.port);
+    return url ? { ...server, url } : server;
+  });
+}
+
 export function useThreadDiscoveredPorts(input: {
   readonly environmentId: EnvironmentId | null;
   readonly threadId: ThreadId | null;
+  readonly configuredUrls?: ReadonlyArray<string> | undefined;
 }): ReadonlyArray<DiscoveredLocalServer> {
   const ports = useDiscoveredPorts(input.environmentId);
   return input.threadId
-    ? ports.filter(
-        (port) =>
-          port.terminal?.threadId === input.threadId || port.agent?.threadId === input.threadId,
+    ? withConfiguredServerUrls(
+        ports.filter(
+          (port) =>
+            port.terminal?.threadId === input.threadId || port.agent?.threadId === input.threadId,
+        ),
+        input.configuredUrls,
       )
     : EMPTY_PORTS;
 }

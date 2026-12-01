@@ -12,7 +12,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+import { isLocalServerHost } from "@t3tools/shared/preview";
 import { T, useGT, Var } from "gt-react";
 import { m } from "~/i18n/messages";
 import { CableIcon, GlobeIcon, SquareIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
@@ -51,9 +51,19 @@ const SERVER_PAGE_COUNT = 4;
 
 const serverKey = (server: DiscoveredLocalServer) => `${server.pid}:${server.port}`;
 
+const serverAddress = (server: DiscoveredLocalServer) => {
+  try {
+    return `${new URL(server.url).hostname}:${server.port}`;
+  } catch {
+    return `localhost:${server.port}`;
+  }
+};
+
 interface ThreadServersPanelProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  /** Project script preview URLs; a server on one of their ports opens at that URL. */
+  readonly configuredUrls?: ReadonlyArray<string> | undefined;
 }
 
 /** Local servers the thread's terminals and agent started. Hidden while none run. */
@@ -128,7 +138,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
         !forwarding &&
         locality !== "local" &&
         tunnelsEnvironmentLoopback(environment?.entry.target) &&
-        isLoopbackHost(new URL(url).hostname)
+        isLocalServerHost(new URL(url).hostname)
       ) {
         reportFailure(
           gt("Unable to open in browser"),
@@ -220,7 +230,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                     )}
                   >
                     <span className="truncate text-sm font-medium leading-4 text-foreground/85">
-                      localhost:{server.port}
+                      {serverAddress(server)}
                     </span>
                     <span className="truncate text-2xs font-normal leading-4 text-muted-foreground">
                       {[

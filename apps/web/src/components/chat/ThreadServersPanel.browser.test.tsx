@@ -33,29 +33,36 @@ vi.mock(import("../../localApi"), async (importOriginal) => ({
   readLocalApi: (() => ({ shell })) as never,
 }));
 
-vi.mock(import("../../portDiscoveryState"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useThreadDiscoveredPorts: () =>
-    Array.from(
-      { length: 10 },
-      (_, index) =>
-        ({
-          pid: index,
-          port: 3000 + index,
-          url: `http://localhost:${3000 + index}`,
-          terminal: null,
-          processName: "node",
-        }) as DiscoveredLocalServer,
-    ),
-}));
+vi.mock(import("../../portDiscoveryState"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useThreadDiscoveredPorts: (input: { configuredUrls?: ReadonlyArray<string> | undefined }) =>
+      actual.withConfiguredServerUrls(
+        Array.from(
+          { length: 10 },
+          (_, index) =>
+            ({
+              pid: index,
+              port: 3000 + index,
+              url: `http://localhost:${3000 + index}`,
+              terminal: null,
+              processName: "node",
+            }) as DiscoveredLocalServer,
+        ),
+        input.configuredUrls,
+      ),
+  };
+});
 
 import { act, fakeTimers, render } from "../../../test/render";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 
-const panel = (threadId: string) => (
+const panel = (threadId: string, configuredUrls?: ReadonlyArray<string>) => (
   <ThreadServersPanel
     environmentId={EnvironmentId.make("env")}
     threadId={ThreadId.make(threadId)}
+    configuredUrls={configuredUrls}
   />
 );
 
@@ -102,4 +109,10 @@ it("shares the hover delay between adjacent server rows", async () => {
   await userEvent.hover(second);
   await act(() => vi.advanceTimersByTime(1));
   expect(second.element()).toHaveAttribute("data-popup-open");
+});
+
+it("names a server by the project's preview URL on its port", async () => {
+  await using screen = await render(panel("named", ["http://app.localhost:3001/"]));
+  await expect.element(screen.getByText("app.localhost:3001", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("localhost:3000", { exact: true })).toBeVisible();
 });

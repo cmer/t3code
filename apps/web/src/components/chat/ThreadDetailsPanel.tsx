@@ -25,6 +25,7 @@ import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
+import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -289,7 +290,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           servers:
             density === "full" && !props.draftId && visible.servers ? (
-              <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+              <ThreadServersPanel
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+                configuredUrls={getConfiguredPreviewUrls(props.activeProjectScripts)}
+              />
             ) : null,
           automations:
             density === "full" && !props.draftId && visible.automations ? (
