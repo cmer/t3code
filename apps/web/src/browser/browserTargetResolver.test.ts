@@ -89,6 +89,32 @@ describe("browser target resolver", () => {
     }
   });
 
+  it("shares loopback only with a same-machine environment", async () => {
+    const { sharesEnvironmentLoopback } = await import("./browserTargetResolver");
+    const environmentId = EnvironmentId.make("environment-1");
+    readPreparedConnection.mockReturnValue(undefined);
+    expect(sharesEnvironmentLoopback(environmentId)).toBe(false);
+    readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://localhost:3773" });
+    expect(sharesEnvironmentLoopback(environmentId)).toBe(true);
+    readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://192.168.1.25:3773" });
+    expect(sharesEnvironmentLoopback(environmentId)).toBe(false);
+    env.isElectron = true;
+    try {
+      readPreparedConnection.mockReturnValue({
+        httpBaseUrl: "http://172.24.66.27:3773",
+        target: { _tag: "PrimaryConnectionTarget" },
+      });
+      expect(sharesEnvironmentLoopback(environmentId)).toBe(true);
+      readPreparedConnection.mockReturnValue({
+        httpBaseUrl: "http://192.168.1.25:3773",
+        target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" },
+      });
+      expect(sharesEnvironmentLoopback(environmentId)).toBe(false);
+    } finally {
+      env.isElectron = false;
+    }
+  });
+
   it("classifies exact private IPv4 and IPv6 boundaries", async () => {
     const privateHosts = [
       "0.0.0.0",

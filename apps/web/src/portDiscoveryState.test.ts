@@ -48,21 +48,34 @@ describe("withConfiguredServerUrls", () => {
     terminal: null,
   });
 
-  it("opens a server at the first local configured URL on its port", () => {
+  const configured = [
+    "ftp://localhost:3000",
+    "not a URL",
+    "http://app.lvh.me:3000/admin",
+    "http://app.localhost:3000/",
+    "http://localhost:3000",
+  ];
+
+  it("opens a server at the first configured URL on its port when this client shares its loopback", () => {
     const servers = [server(3000), server(5173)];
     expect(
-      withConfiguredServerUrls(servers, [
-        "https://example.com:3000",
-        "http://app.localhost:3000/admin",
-        "http://localhost:3000",
-        "not a URL",
-      ]).map((entry) => entry.url),
-    ).toEqual(["http://app.localhost:3000/admin", "http://localhost:5173"]);
+      withConfiguredServerUrls(servers, configured, { anyHost: true }).map((entry) => entry.url),
+    ).toEqual(["http://app.lvh.me:3000/admin", "http://localhost:5173"]);
+  });
+
+  it("keeps only names the resolver maps onto a remote environment", () => {
+    expect(
+      withConfiguredServerUrls([server(3000)], configured, { anyHost: false }).map(
+        (entry) => entry.url,
+      ),
+    ).toEqual(["http://app.localhost:3000/"]);
   });
 
   it("returns the same list when no configured URL applies", () => {
     const servers = [server(3000)];
-    expect(withConfiguredServerUrls(servers, undefined)).toBe(servers);
-    expect(withConfiguredServerUrls(servers, ["http://localhost:4000"])).toEqual(servers);
+    expect(withConfiguredServerUrls(servers, undefined, { anyHost: true })).toBe(servers);
+    expect(withConfiguredServerUrls(servers, ["http://localhost:4000"], { anyHost: true })).toEqual(
+      servers,
+    );
   });
 });

@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { isLocalServerHost, isLoopbackHost } from "@t3tools/shared/preview";
 
+import { sharesEnvironmentLoopback } from "./browser/browserTargetResolver";
 import { previewEnvironment } from "./state/preview";
 import { useEnvironmentQuery } from "./state/query";
 
@@ -68,18 +69,21 @@ export function useDiscoveredPortsState(
 
 /**
  * Gives each server the first configured URL on its port, so a project script's
- * `previewUrl` such as `http://app.localhost:3000` replaces `http://localhost:3000`.
+ * `previewUrl` such as `http://app.lvh.me:3000` replaces `http://localhost:3000`.
+ * The URL is the user's own setting and a server already listens on its port, so any host is
+ * trusted when `anyHost`; otherwise only names the resolver maps onto the environment qualify.
  */
 export function withConfiguredServerUrls(
   servers: ReadonlyArray<DiscoveredLocalServer>,
   configuredUrls: ReadonlyArray<string> | undefined,
+  options: { readonly anyHost: boolean },
 ): ReadonlyArray<DiscoveredLocalServer> {
   const urlByPort = new Map<number, string>();
   for (const raw of configuredUrls ?? []) {
     try {
       const url = new URL(raw);
       if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-      if (!isLocalServerHost(url.hostname)) continue;
+      if (!options.anyHost && !isLocalServerHost(url.hostname)) continue;
       const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
       if (!urlByPort.has(port)) urlByPort.set(port, url.href);
     } catch {}
@@ -97,13 +101,14 @@ export function useThreadDiscoveredPorts(input: {
   readonly configuredUrls?: ReadonlyArray<string> | undefined;
 }): ReadonlyArray<DiscoveredLocalServer> {
   const ports = useDiscoveredPorts(input.environmentId);
-  return input.threadId
+  return input.threadId && input.environmentId
     ? withConfiguredServerUrls(
         ports.filter(
           (port) =>
             port.terminal?.threadId === input.threadId || port.agent?.threadId === input.threadId,
         ),
         input.configuredUrls,
+        { anyHost: sharesEnvironmentLoopback(input.environmentId) },
       )
     : EMPTY_PORTS;
 }

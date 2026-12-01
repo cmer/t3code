@@ -51,6 +51,7 @@ vi.mock(import("../../portDiscoveryState"), async (importOriginal) => {
             }) as DiscoveredLocalServer,
         ),
         input.configuredUrls,
+        { anyHost: true },
       ),
   };
 });
@@ -112,7 +113,7 @@ it("shares the hover delay between adjacent server rows", async () => {
 });
 
 it("names a server by the project's preview URL on its port", async () => {
-  await using screen = await render(panel("named", ["http://app.localhost:3001/"]));
-  await expect.element(screen.getByText("app.localhost:3001", { exact: true })).toBeVisible();
+  await using screen = await render(panel("named", ["http://app.lvh.me:3001/"]));
+  await expect.element(screen.getByText("app.lvh.me:3001", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("localhost:3000", { exact: true })).toBeVisible();
 });

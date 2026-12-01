@@ -63,6 +63,22 @@ const reachesEnvironmentLoopback = (target: ConnectionTarget): boolean =>
   isElectron &&
   (target._tag === "PrimaryConnectionTarget" || isDesktopLocalConnectionTarget(target));
 
+/**
+ * Whether this client's loopback is the environment's, so a name that resolves to loopback here
+ * (`app.lvh.me`, `app.test`) reaches the environment's servers. Elsewhere only loopback names are
+ * rewritten or tunnelled to the environment.
+ */
+export const sharesEnvironmentLoopback = (environmentId: EnvironmentId): boolean => {
+  const connection = readPreparedConnection(environmentId);
+  if (!connection) return false;
+  if (connection.target && reachesEnvironmentLoopback(connection.target)) return true;
+  try {
+    return isLocalLoopbackHost(new URL(connection.httpBaseUrl).hostname);
+  } catch {
+    return false;
+  }
+};
+
 /** Desktop carries every other environment's loopback traffic through the preview tunnel. */
 export const tunnelsEnvironmentLoopback = (target: ConnectionTarget | undefined): boolean =>
   isElectron && !(target !== undefined && reachesEnvironmentLoopback(target));
