@@ -3350,6 +3350,11 @@
     ["account"],
     " · aún no hay proyectos vinculados. Vincula uno a un equipo de Linear para listar sus issues."
   ],
+  "a02e18d67eaa690d": [
+    "Conectado como ",
+    ["account"],
+    " · aún no hay proyectos vinculados. Vincula uno a un proyecto de It's a Plan para listar sus issues."
+  ],
   "020ad88a80ac8aa5": [
     "Conectado como ",
     ["account"],
@@ -21157,6 +21162,7 @@
   "c20dc0afc7217fec": "pull automático rama predeterminada checkout actual fast forward upstream",
   "28245cf117e2dba3": "Método de merge predeterminado",
   "05687ad16a38bd2d": "pull request fusionar squash rebase último seleccionado",
+  "67a1a444792037e9": "it's a plan itsaplan autoalojado",
   "8741aa00df2aae1a": "linear jira issues gestor equipo clave api conectar vincular proyecto",
   "c3b53d05717c10dd": "Control de versiones",
   "21eb8942d936fa12": "Intervalo de git fetch",

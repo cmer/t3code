@@ -9,6 +9,7 @@ import gitcafe from "./gitcafe.svg";
 import github from "./github.svg";
 import gitlab from "./gitlab.svg";
 import tanstacksource from "./tanstack-source.svg";
+import trackeritsaplan from "./tracker-itsaplan.svg";
 import trackerjira from "./tracker-jira.svg";
 import trackerlinear from "./tracker-linear.svg";
 
@@ -22,6 +23,7 @@ export const sourceControlMarks: Record<string, { image: ImageLoader; tinted: bo
   github: { image: github, tinted: true },
   gitlab: { image: gitlab, tinted: false },
   "tanstack-source": { image: tanstacksource, tinted: true },
+  "tracker-itsaplan": { image: trackeritsaplan, tinted: true },
   "tracker-jira": { image: trackerjira, tinted: true },
   "tracker-linear": { image: trackerlinear, tinted: true },
 };

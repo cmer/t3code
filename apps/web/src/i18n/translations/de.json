@@ -3391,6 +3391,11 @@
     ["account"],
     " · noch keine Projekte verknüpft. Verknüpfe eines mit einem Linear-Team, um seine Issues aufzulisten."
   ],
+  "a02e18d67eaa690d": [
+    "Verbunden als ",
+    ["account"],
+    " · noch keine Projekte verknüpft. Verknüpfe eines mit einem It's a Plan-Projekt, um seine Issues aufzulisten."
+  ],
   "020ad88a80ac8aa5": [
     "Verbunden als ",
     ["account"],
@@ -21245,6 +21250,7 @@
   "c20dc0afc7217fec": "automatisch pullen standard-branch aktueller checkout fast forward upstream",
   "28245cf117e2dba3": "Standard-Merge-Methode",
   "05687ad16a38bd2d": "pull request merge squash rebase zuletzt gewählt",
+  "67a1a444792037e9": "it's a plan itsaplan selbst gehostet",
   "8741aa00df2aae1a": "linear jira issues tracker team api-schlüssel verbinden zuordnen projekt",
   "c3b53d05717c10dd": "Versionskontrolle",
   "21eb8942d936fa12": "Git-Fetch-Intervall",
