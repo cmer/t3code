@@ -136,12 +136,14 @@ export function issueTrackerSummary(
   const linked = Object.values(bindings).filter((binding) =>
     issueTrackerBindingIsFor(binding, tracker),
   ).length;
+  const article = /^[aeiou]/iu.test(tracker.displayName) ? "an" : "a";
   return linked === 0
     ? knownTrackerSentence(
-        `Connected as ${tracker.account} · no projects linked yet. Link one to a ${tracker.displayName} ${tracker.scopeNoun} to list its issues.`,
+        `Connected as ${tracker.account} · no projects linked yet. Link one to ${article} ${tracker.displayName} ${tracker.scopeNoun} to list its issues.`,
         [
           msg`Connected as ${{ account: tracker.account }} · no projects linked yet. Link one to a Linear team to list its issues.`,
           msg`Connected as ${{ account: tracker.account }} · no projects linked yet. Link one to a Jira project to list its issues.`,
+          msg`Connected as ${{ account: tracker.account }} · no projects linked yet. Link one to an It's a Plan project to list its issues.`,
         ],
         resolve,
       )

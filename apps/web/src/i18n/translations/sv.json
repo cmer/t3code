@@ -3325,6 +3325,11 @@
     ["account"],
     " · inga projekt länkade än. Länka ett till ett Linear-team för att lista dess ärenden."
   ],
+  "a02e18d67eaa690d": [
+    "Ansluten som ",
+    ["account"],
+    " · inga projekt länkade än. Länka ett till ett It's a Plan-projekt för att lista dess ärenden."
+  ],
   "020ad88a80ac8aa5": [
     "Ansluten som ",
     ["account"],
@@ -21062,6 +21067,7 @@
   "c20dc0afc7217fec": "automatisk pull standardgren aktuell utcheckning fast-forward upstream",
   "28245cf117e2dba3": "Standardmetod för merge",
   "05687ad16a38bd2d": "pull request merge squash rebase senast vald",
+  "67a1a444792037e9": "it's a plan itsaplan egen server",
   "8741aa00df2aae1a": "linear jira ärenden ärendehanterare team api-nyckel anslut koppla projekt issues",
   "c3b53d05717c10dd": "Versionshantering",
   "21eb8942d936fa12": "Intervall för Git-fetch",

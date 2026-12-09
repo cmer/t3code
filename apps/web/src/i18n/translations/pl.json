@@ -4005,6 +4005,11 @@
     ["account"],
     " · brak powiązanych projektów. Powiąż jeden z zespołem Linear, aby wyświetlić jego zgłoszenia."
   ],
+  "a02e18d67eaa690d": [
+    "Połączono jako ",
+    ["account"],
+    " · brak powiązanych projektów. Powiąż jeden z projektem It's a Plan, aby wyświetlić jego zgłoszenia."
+  ],
   "020ad88a80ac8aa5": [
     "Połączono jako ",
     ["account"],
@@ -22673,6 +22678,7 @@
   "c20dc0afc7217fec": "automatyczny pull domyślna gałąź bieżący checkout fast forward upstream",
   "28245cf117e2dba3": "Domyślna metoda scalania",
   "05687ad16a38bd2d": "pull request scalenie squash rebase ostatnio wybrane",
+  "67a1a444792037e9": "it's a plan itsaplan samodzielnie hostowany",
   "8741aa00df2aae1a": "linear jira zgłoszenia tracker zespół klucz api połącz powiąż projekt",
   "c3b53d05717c10dd": "Kontrola wersji",
   "21eb8942d936fa12": "Interwał git fetch",

@@ -3379,6 +3379,11 @@
     ["account"],
     " · aucun projet associé pour l’instant. Associez-en un à une équipe Linear pour lister ses tickets."
   ],
+  "a02e18d67eaa690d": [
+    "Connecté en tant que ",
+    ["account"],
+    " · aucun projet associé pour l’instant. Associez-en un à un projet It's a Plan pour lister ses tickets."
+  ],
   "020ad88a80ac8aa5": [
     "Connecté en tant que ",
     ["account"],
@@ -21287,6 +21292,7 @@
   "c20dc0afc7217fec": "pull automatique branche par défaut extraction actuelle fast forward upstream",
   "28245cf117e2dba3": "Méthode de fusion par défaut",
   "05687ad16a38bd2d": "pull request fusion squash rebase dernière sélection",
+  "67a1a444792037e9": "it's a plan itsaplan auto-hébergé",
   "8741aa00df2aae1a": "linear jira tickets gestionnaire équipe clé api connecter lier projet",
   "c3b53d05717c10dd": "Gestion de versions",
   "21eb8942d936fa12": "Intervalle de git fetch",

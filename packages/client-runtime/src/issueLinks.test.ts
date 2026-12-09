@@ -111,6 +111,36 @@ describe("resolveIssueLinkTarget", () => {
     ]).toEqual(["p2", "p1"]);
   });
 
+  it("reads an It's a Plan link only on the connected site", () => {
+    const tracker = IssueTrackerKind.make("itsaplan");
+    const trackers = {
+      trackers: [
+        {
+          tracker,
+          displayName: "It's a Plan",
+          host: "itsaplan.cloud",
+          scopeNoun: "project",
+          credential: { label: "Personal API key", helpUrl: null },
+          connected: true,
+          account: "Julius",
+          detail: null,
+          workspace: "plan.acme.test",
+          scopes: [],
+        },
+      ],
+      bindings: { [ProjectId.make("p2")]: { tracker, scope: "acme.MKT" } },
+    };
+    const resolve = (url: string) => resolveIssueLinkTarget({ url, projects, trackers });
+    expect(resolve("https://plan.acme.test/acme/issue/MKT-42")?.ref).toEqual({
+      projectId: "p2",
+      tracker: "itsaplan",
+      host: "itsaplan.cloud",
+      scope: "acme.MKT",
+      key: "MKT-42",
+    });
+    expect(resolve("https://elsewhere.test/acme/issue/MKT-42")).toBeNull();
+  });
+
   it.each([
     "https://github.com.evil.example/acme/web/issues/7",
     "https://github.com/acme/web/pull/7",
@@ -123,6 +153,7 @@ describe("mayContainStandaloneIssueLink", () => {
   it.each([
     ["[issue](https://linear.app/acme/issue/WEB-17)", true],
     ["[issue](https://github.com/acme/web/issues/7)", false],
+    ["[issue](https://plan.acme.test/acme/issue/MKT-42)", true],
   ])("classifies %s as %s", (text, expected) => {
     expect(mayContainStandaloneIssueLink(text)).toBe(expected);
   });

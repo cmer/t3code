@@ -10,6 +10,10 @@ import {
   LINEAR_KIND,
   parseLinearIssueUrl,
 } from "@t3tools/issue-tracker-linear/shared/issueUrl";
+import {
+  ITSAPLAN_KIND,
+  parseItsAPlanIssueUrl,
+} from "@t3tools/issue-tracker-itsaplan/shared/issueUrl";
 
 import { sourceControlClients } from "./sourceControlClients.ts";
 import type { EnvironmentProject } from "./state/shell.ts";
@@ -63,8 +67,11 @@ function parseIssueLink(
 
 function parseStandaloneIssueLink(url: string) {
   try {
-    const link = parseLinearIssueUrl(new URL(url));
-    return link === null ? null : { tracker: LINEAR_KIND, link };
+    const parsed = new URL(url);
+    const linear = parseLinearIssueUrl(parsed);
+    if (linear !== null) return { tracker: LINEAR_KIND, link: linear };
+    const plan = parseItsAPlanIssueUrl(parsed);
+    return plan === null ? null : { tracker: ITSAPLAN_KIND, link: plan };
   } catch {
     return null;
   }
@@ -80,9 +87,12 @@ const LINEAR_LINK_HINT_PATTERN = new RegExp(
   "i",
 );
 
+/** It's a Plan is served from any host, so only its issue path names it. */
+const ITSAPLAN_LINK_HINT_PATTERN = /\/issue\/[A-Z][A-Z0-9]*-[1-9]/;
+
 /** A cheap pre-check, so text without such a link never asks for the bindings. */
 export function mayContainStandaloneIssueLink(text: string): boolean {
-  return LINEAR_LINK_HINT_PATTERN.test(text);
+  return LINEAR_LINK_HINT_PATTERN.test(text) || ITSAPLAN_LINK_HINT_PATTERN.test(text);
 }
 
 /**
